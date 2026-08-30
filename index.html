@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>English Movies</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: white;
+    }
+
+    header {
+      padding: 25px 20px 15px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: 30px;
+    }
+
+    .search {
+      display: flex;
+      gap: 8px;
+      max-width: 600px;
+      margin: auto;
+    }
+
+    input {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 14px 18px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    #results {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 18px;
+    }
+
+    .movie {
+      background: #1d1d1d;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .movie img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 2 / 3;
+      object-fit: cover;
+    }
+
+    .movie-info {
+      padding: 12px;
+    }
+
+    .movie-title {
+      font-weight: bold;
+      margin-bottom: 7px;
+    }
+
+    .rating {
+      color: #ffd54a;
+    }
+
+    .message {
+      text-align: center;
+      margin-top: 30px;
+      color: #aaa;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>🎬 English Movies</h1>
+
+    <div class="search">
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="Search for a movie..."
+      >
+
+      <button onclick="searchMovie()">Search</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="results">
+      <div class="message">
+        Search for your favorite movie 🎥
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function searchMovie() {
+      const input = document.getElementById("searchInput");
+      const results = document.getElementById("results");
+
+      const movieName = input.value.trim();
+
+      if (!movieName) {
+        results.innerHTML =
+          '<div class="message">Please enter a movie name.</div>';
+        return;
+      }
+
+      results.innerHTML = `
+        <div class="message">
+          Searching for "<b>${movieName}</b>"...
+        </div>
+      `;
+
+      // Real movie API will be connected here.
+      setTimeout(() => {
+        results.innerHTML = `
+          <div class="message">
+            Movie search is ready.<br>
+            API connection will be added next.
+          </div>
+        `;
+      }, 500);
+    }
+  </script>
+
+</body>
+</html>
