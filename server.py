@@ -1,8 +1,10 @@
 import os
 import requests
 from flask import Flask, request, jsonify
+from flask_cors import CORS
 
 app = Flask(__name__)
+CORS(app)
 
 @app.route("/search")
 def search():
@@ -12,6 +14,9 @@ def search():
         return jsonify({"error": "Movie title is required"}), 400
 
     api_key = os.environ.get("OMDB_API_KEY")
+
+    if not api_key:
+        return jsonify({"error": "OMDB_API_KEY is not configured"}), 500
 
     response = requests.get(
         "https://www.omdbapi.com/",
@@ -32,4 +37,7 @@ def home():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000))
+    )
