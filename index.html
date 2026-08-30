@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>English Movies</title>
 
   <style>
@@ -40,6 +41,7 @@
       border: none;
       border-radius: 10px;
       font-size: 16px;
+      outline: none;
     }
 
     button {
@@ -84,10 +86,6 @@
       margin-bottom: 7px;
     }
 
-    .rating {
-      color: #ffd54a;
-    }
-
     .message {
       text-align: center;
       margin-top: 30px;
@@ -99,56 +97,117 @@
 <body>
 
   <header>
+
     <h1>🎬 English Movies</h1>
 
     <div class="search">
+
       <input
         id="searchInput"
         type="text"
-        placeholder="Search for a movie..."
+        placeholder="Search a movie..."
       >
 
       <button onclick="searchMovie()">Search</button>
+
     </div>
+
   </header>
 
   <div class="container">
+
     <div id="results">
+
       <div class="message">
         Search for your favorite movie 🎥
       </div>
+
     </div>
+
   </div>
 
   <script>
-    function searchMovie() {
+
+    async function searchMovie() {
+
       const input = document.getElementById("searchInput");
+
       const results = document.getElementById("results");
 
       const movieName = input.value.trim();
 
       if (!movieName) {
+
         results.innerHTML =
           '<div class="message">Please enter a movie name.</div>';
+
         return;
       }
 
-      results.innerHTML = `
-        <div class="message">
-          Searching for "<b>${movieName}</b>"...
-        </div>
-      `;
+      results.innerHTML =
+        '<div class="message">🔎 Searching...</div>';
 
-      // Real movie API will be connected here.
-      setTimeout(() => {
-        results.innerHTML = `
-          <div class="message">
-            Movie search is ready.<br>
-            API connection will be added next.
+      try {
+
+        const response = await fetch(
+          "https://english-movies-bot.onrender.com/search?title=" +
+          encodeURIComponent(movieName)
+        );
+
+        const data = await response.json();
+
+        if (data.Response === "False") {
+
+          results.innerHTML =
+            '<div class="message">❌ Movie not found.</div>';
+
+          return;
+        }
+
+        results.innerHTML = data.Search.map(movie => `
+
+          <div class="movie">
+
+            <img
+              src="${
+                movie.Poster !== "N/A"
+                  ? movie.Poster
+                  : "https://via.placeholder.com/300x450?text=No+Poster"
+              }"
+              alt="${movie.Title}"
+            >
+
+            <div class="movie-info">
+
+              <div class="movie-title">
+                ${movie.Title}
+              </div>
+
+              <div>
+                📅 ${movie.Year}
+              </div>
+
+              <div>
+                🎬 ${movie.Type}
+              </div>
+
+            </div>
+
           </div>
-        `;
-      }, 500);
+
+        `).join("");
+
+      } catch (error) {
+
+        console.error(error);
+
+        results.innerHTML =
+          '<div class="message">❌ Something went wrong.</div>';
+
+      }
+
     }
+
   </script>
 
 </body>
