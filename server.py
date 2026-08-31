@@ -1,6 +1,8 @@
 import os
+import asyncio
 import threading
 import requests
+
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 
@@ -14,24 +16,20 @@ from telegram.ext import (
     filters,
 )
 
-# =========================
-# SETTINGS
-# =========================
-
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 OMDB_API_KEY = os.getenv("OMDB_API_KEY")
-
-# =========================
-# FLASK API
-# =========================
 
 app = Flask(__name__)
 CORS(app)
 
 
+# =========================
+# WEB / MINI APP API
+# =========================
+
 @app.route("/")
 def home():
-    return "English Movies API + Telegram Bot is running!"
+    return "English Movies Bot is running!"
 
 
 @app.route("/search")
@@ -39,22 +37,35 @@ def search():
     title = request.args.get("title", "").strip()
 
     if not title:
-        return jsonify({"error": "Movie title is required"}), 400
+        return jsonify({
+            "Response": "False",
+            "Error": "Movie title is required"
+        })
 
     if not OMDB_API_KEY:
-        return jsonify({"error": "OMDB_API_KEY is not configured"}), 500
+        return jsonify({
+            "Response": "False",
+            "Error": "OMDB_API_KEY is missing"
+        }), 500
 
-    response = requests.get(
-        "https://www.omdbapi.com/",
-        params={
-            "apikey": OMDB_API_KEY,
-            "s": title,
-            "type": "movie",
-        },
-        timeout=10,
-    )
+    try:
+        response = requests.get(
+            "https://www.omdbapi.com/",
+            params={
+                "apikey": OMDB_API_KEY,
+                "s": title,
+                "type": "movie"
+            },
+            timeout=10
+        )
 
-    return jsonify(response.json())
+        return jsonify(response.json())
+
+    except Exception as e:
+        return jsonify({
+            "Response": "False",
+            "Error": "API request failed"
+        }), 500
 
 
 # =========================
@@ -64,13 +75,23 @@ def search():
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     keyboard = [
-        [InlineKeyboardButton("🎬 Search Movies", callback_data="search")],
-        [InlineKeyboardButton("🔥 Popular Movies", callback_data="popular")],
+        [
+            InlineKeyboardButton(
+                "🎬 Search Movies",
+                callback_data="search"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "🔥 Popular Movies",
+                callback_data="popular"
+            )
+        ]
     ]
 
     await update.message.reply_text(
         "🎬 Welcome to English Movies Bot!",
-        reply_markup=InlineKeyboardMarkup(keyboard),
+        reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
 
@@ -100,66 +121,83 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def movie_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
-    if context.user_data.get("searching"):
+    if not context.user_data.get("searching"):
+        return
 
-        movie_name = update.message.text
+    movie_name = update.message.text.strip()
 
-        if not OMDB_API_KEY:
+    if not OMDB_API_KEY:
+
+        await update.message.reply_text(
+            "❌ Movie API is not configured."
+        )
+
+        return
+
+    try:
+
+        response = requests.get(
+            "https://www.omdbapi.com/",
+            params={
+                "apikey": OMDB_API_KEY,
+                "t": movie_name,
+                "type": "movie"
+            },
+            timeout=10
+        )
+
+        data = response.json()
+
+        if data.get("Response") == "False":
 
             await update.message.reply_text(
-                "❌ Movie API is not configured."
+                "❌ Movie not found."
             )
 
-            return
+        else:
 
-        try:
+            title = data.get("Title", "Unknown")
+            year = data.get("Year", "Unknown")
+            rating = data.get("imdbRating", "N/A")
+            genre = data.get("Genre", "N/A")
+            plot = data.get("Plot", "No description available.")
+            poster = data.get("Poster")
 
-            response = requests.get(
-                "https://www.omdbapi.com/",
-                params={
-                    "apikey": OMDB_API_KEY,
-                    "t": movie_name,
-                    "type": "movie",
-                },
-                timeout=10,
+            message = (
+                f"🎬 {title}\n\n"
+                f"📅 Year: {year}\n"
+                f"⭐ IMDb: {rating}\n"
+                f"🎭 Genre: {genre}\n\n"
+                f"📖 {plot}"
             )
 
-            data = response.json()
+            if poster and poster != "N/A":
 
-            if data.get("Response") == "False":
-
-                await update.message.reply_text(
-                    "❌ Movie not found."
+                await update.message.reply_photo(
+                    photo=poster,
+                    caption=message
                 )
 
             else:
 
-                title = data.get("Title", "Unknown")
-                year = data.get("Year", "Unknown")
-                rating = data.get("imdbRating", "N/A")
-                genre = data.get("Genre", "N/A")
+                await update.message.reply_text(message)
 
-                await update.message.reply_text(
-                    f"🎬 {title}\n\n"
-                    f"📅 Year: {year}\n"
-                    f"⭐ IMDb: {rating}\n"
-                    f"🎭 Genre: {genre}"
-                )
+    except Exception as e:
 
-        except Exception:
+        print("Movie search error:", e)
 
-            await update.message.reply_text(
-                "❌ Something went wrong."
-            )
+        await update.message.reply_text(
+            "❌ Something went wrong while searching."
+        )
 
-        context.user_data["searching"] = False
+    context.user_data["searching"] = False
 
 
 # =========================
-# RUN BOT
+# TELEGRAM BOT START
 # =========================
 
-def run_bot():
+async def start_bot():
 
     if not BOT_TOKEN:
 
@@ -179,25 +217,36 @@ def run_bot():
     bot_app.add_handler(
         MessageHandler(
             filters.TEXT & ~filters.COMMAND,
-            movie_search,
+            movie_search
         )
     )
 
     print("🤖 Telegram bot is starting...")
 
-    bot_app.run_polling()
+    await bot_app.initialize()
+    await bot_app.start()
+    await bot_app.updater.start_polling()
+
+    await asyncio.Event().wait()
+
+
+def run_bot():
+
+    asyncio.run(start_bot())
 
 
 # =========================
-# START
+# MAIN
 # =========================
 
 if __name__ == "__main__":
 
-    threading.Thread(
+    bot_thread = threading.Thread(
         target=run_bot,
-        daemon=True,
-    ).start()
+        daemon=True
+    )
+
+    bot_thread.start()
 
     port = int(
         os.environ.get("PORT", 10000)
@@ -205,5 +254,5 @@ if __name__ == "__main__":
 
     app.run(
         host="0.0.0.0",
-        port=port,
+        port=port
     )
